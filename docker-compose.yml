@@ -1,0 +1,50 @@
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: hsrm_sqlserver
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "YourStrong@Passw0rd"
+      MSSQL_PID: "Developer"
+    ports:
+      - "1433:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P YourStrong@Passw0rd -C -Q 'SELECT 1' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  backend:
+    build:
+      context: ./server
+    container_name: hsrm_backend
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      PORT: 5000
+      DB_USER: sa
+      DB_PASSWORD: YourStrong@Passw0rd
+      DB_SERVER: sqlserver
+      DB_DATABASE: hotel_management
+      DB_PORT: 1433
+      DB_ENCRYPT: "false"
+      DB_TRUST_SERVER_CERTIFICATE: "true"
+      JWT_SECRET: hsrm_production_secret_change_me
+      USE_MOCK_DB: "false"
+    ports:
+      - "5000:5000"
+
+  frontend:
+    build:
+      context: ./client
+    container_name: hsrm_frontend
+    depends_on:
+      - backend
+    ports:
+      - "5173:80"
+
+volumes:
+  sqlserver_data:
